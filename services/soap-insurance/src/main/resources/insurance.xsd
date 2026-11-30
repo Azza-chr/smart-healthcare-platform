@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://smarthealth.tn/insurance"
+           targetNamespace="http://smarthealth.tn/insurance"
+           elementFormDefault="qualified">
+
+    <xs:simpleType name="TypePrestation">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="CONSULTATION"/>
+            <xs:enumeration value="ANALYSES"/>
+            <xs:enumeration value="HOSPITALISATION"/>
+            <xs:enumeration value="TRANSPORT"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="FeuilleSoins">
+        <xs:sequence>
+            <xs:element name="numero" type="xs:string"/>
+            <xs:element name="patientId" type="xs:string"/>
+            <xs:element name="acteCode" type="xs:string"/>
+            <xs:element name="dateSoin" type="xs:date"/>
+            <xs:element name="medecin" type="xs:string"/>
+            <xs:element name="montant" type="xs:decimal"/>
+            <xs:element name="tauxApplique" type="xs:int"/>
+            <xs:element name="montantRembourse" type="xs:decimal"/>
+            <xs:element name="statut" type="xs:string"/>
+            <xs:element name="signature" type="xs:string"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="Comparaison">
+        <xs:sequence>
+            <xs:element name="typePrestation" type="xs:string"/>
+            <xs:element name="tauxA" type="xs:int"/>
+            <xs:element name="plafondA" type="xs:decimal"/>
+            <xs:element name="tauxB" type="xs:int"/>
+            <xs:element name="plafondB" type="xs:decimal"/>
+            <xs:element name="ecartTaux" type="xs:int"/>
+            <xs:element name="ecartPlafond" type="xs:decimal"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- verifierDroitsCNAM -->
+    <xs:element name="verifierDroitsCNAMRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="patientId" type="xs:string"/>
+                <xs:element name="typePrestation" type="tns:TypePrestation"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="verifierDroitsCNAMResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="droitsOuverts" type="xs:boolean"/>
+                <xs:element name="statutDroits" type="xs:string"/>
+                <xs:element name="tauxRemboursement" type="xs:int"/>
+                <xs:element name="plafondAnnuel" type="xs:decimal"/>
+                <xs:element name="dateFinDroits" type="xs:date"/>
+                <xs:element name="motif" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- emettreFeuilleDeSoins -->
+    <xs:element name="emettreFeuilleDeSoinsRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="patientId" type="xs:string"/>
+                <xs:element name="acteCode" type="xs:string"/>
+                <xs:element name="medecin" type="xs:string"/>
+                <xs:element name="dateSoin" type="xs:date" minOccurs="0"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="emettreFeuilleDeSoinsResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="feuille" type="tns:FeuilleSoins"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- consulterHistorique -->
+    <xs:element name="consulterHistoriqueRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="patientId" type="xs:string"/>
+                <xs:element name="dateDebut" type="xs:date" minOccurs="0"/>
+                <xs:element name="dateFin" type="xs:date" minOccurs="0"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="consulterHistoriqueResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="feuille" type="tns:FeuilleSoins" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- comparerGaranties -->
+    <xs:element name="comparerGarantiesRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="patientIdA" type="xs:string"/>
+                <xs:element name="patientIdB" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="comparerGarantiesResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="patientIdA" type="xs:string"/>
+                <xs:element name="patientIdB" type="xs:string"/>
+                <xs:element name="comparaison" type="tns:Comparaison" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

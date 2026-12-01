@@ -125,6 +125,17 @@ services:
       test: ["CMD", "curl", "-fs", "http://localhost:8085/actuator/health"]
       <<: *java-health
 
+  iot-simulator:
+    build: ./services/iot-simulator
+    profiles: [ "demo" ]
+    restart: "no"
+    environment:
+      TELEMETRY_HOST: grpc-telemetry
+      TELEMETRY_PORT: "9090"
+    depends_on:
+      grpc-telemetry: { condition: service_healthy }
+    command: [ "tachycardia", "P001", "30" ]
+
   gateway:
     build: ./services/gateway
     restart: unless-stopped

@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package smarthealth.telemetry;
+
+option java_multiple_files = true;
+option java_package = "tn.smarthealth.grpctelemetry.grpc";
+
+service Telemetry {
+  rpc StreamVitals(stream VitalSample) returns (StreamSummary);   // capteur -> serveur
+  rpc SubscribeAlerts(SubscribeRequest) returns (stream Alert);   // serveur -> orchestrateur
+}
+
+message VitalSample {
+  string patient_id    = 1;
+  string sensor_id     = 2;
+  int64  timestamp     = 3;
+  int32  heart_rate    = 4;
+  int32  spo2          = 5;
+  double temperature   = 6;
+  bool   fall_detected = 7;
+}
+
+message Alert {
+  string alert_id   = 1;
+  string patient_id = 2;
+  string type       = 3;
+  string level      = 4;
+  double value      = 5;
+  string message    = 6;
+  int64  created_at = 7;
+}
+
+// Proposition : le guide ne la définit pas
+message StreamSummary {
+  int32 samples_received = 1;
+  int32 alerts_raised    = 2;
+}
+
+// Proposition : le guide ne la définit pas
+message SubscribeRequest {
+  string subscriber_id = 1;
+}

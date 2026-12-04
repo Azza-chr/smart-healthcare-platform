@@ -1,0 +1,1 @@
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ins="http://smarthealth.tn/insurance"><soapenv:Body><ins:consulterHistoriqueRequest><ins:patientId>P002</ins:patientId></ins:consulterHistoriqueRequest></soapenv:Body></soapenv:Envelope>

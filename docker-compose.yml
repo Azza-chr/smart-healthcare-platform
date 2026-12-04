@@ -1,6 +1,17 @@
-# Smart Healthcare Platform - Étape 3 : base de données
-# Lancer : docker compose up -d      Arrêter : docker compose down
-# Reset complet (efface les données) : docker compose down -v
+# Smart Healthcare Platform
+# Start:  docker compose up --build
+# Stop:   docker compose down        (full reset: docker compose down -v)
+# Dev tools (Adminer): docker compose --profile dev up -d
+
+x-db-env: &db-env
+  DB_USER: ${POSTGRES_USER}
+  DB_PASSWORD: ${POSTGRES_PASSWORD}
+
+x-healthcheck: &java-health
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 40s
 
 services:
   postgres:
@@ -12,10 +23,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_PORT:-5432}:5432"   # remove this line for a fully closed stack
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Les scripts sont exécutés UNE SEULE FOIS, à la création du volume, par ordre alphabétique
       - ./database/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -23,16 +33,141 @@ services:
       timeout: 5s
       retries: 12
 
-  # Interface web pour consulter la base (outil de développement)
   adminer:
     image: adminer:4
     container_name: shp-adminer
-    restart: unless-stopped
+    profiles: ["dev"]
     ports:
       - "${ADMINER_PORT:-8088}:8080"
     depends_on:
       postgres:
         condition: service_healthy
+
+  auth-service:
+    build: ./services/auth-service
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is missing in .env}
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8086/actuator/health"]
+      <<: *java-health
+
+  rest-appointments:
+    build: ./services/rest-appointments
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/appointments_db
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+      <<: *java-health
+
+  soap-insurance:
+    build: ./services/soap-insurance
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/insurance_db
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8082/actuator/health"]
+      <<: *java-health
+
+  graphql-dashboard:
+    build: ./services/graphql-dashboard
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dashboard_db
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8083/actuator/health"]
+      <<: *java-health
+
+  grpc-telemetry:
+    build: ./services/grpc-telemetry
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/telemetry_db
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8084/actuator/health"]
+      <<: *java-health
+
+  orchestrator:
+    build: ./services/orchestrator
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orchestrator_db
+      SOAP_URL: http://soap-insurance:8082
+      REST_URL: http://rest-appointments:8081
+      GRAPHQL_URL: http://graphql-dashboard:8083
+      TELEMETRY_HOST: grpc-telemetry
+      TELEMETRY_PORT: "9090"
+    depends_on:
+      postgres: { condition: service_healthy }
+      soap-insurance: { condition: service_healthy }
+      rest-appointments: { condition: service_healthy }
+      graphql-dashboard: { condition: service_healthy }
+      grpc-telemetry: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8085/actuator/health"]
+      <<: *java-health
+
+  iot-simulator:
+    build: ./services/iot-simulator
+    profiles: [ "demo" ]
+    restart: "no"
+    environment:
+      TELEMETRY_HOST: grpc-telemetry
+      TELEMETRY_PORT: "9090"
+    depends_on:
+      grpc-telemetry: { condition: service_healthy }
+    command: [ "tachycardia", "P001", "30" ]
+
+  gateway:
+    build: ./services/gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is missing in .env}
+      AUTH_URL: http://auth-service:8086
+      REST_URL: http://rest-appointments:8081
+      SOAP_URL: http://soap-insurance:8082
+      GRAPHQL_URL: http://graphql-dashboard:8083
+      TELEMETRY_HEALTH_URL: http://grpc-telemetry:8084
+      ORCHESTRATOR_URL: http://orchestrator:8085
+      CORS_ORIGINS: http://localhost:${CLIENT_PORT:-3000},http://localhost:5173
+    depends_on:
+      auth-service: { condition: service_healthy }
+      rest-appointments: { condition: service_healthy }
+      soap-insurance: { condition: service_healthy }
+      graphql-dashboard: { condition: service_healthy }
+      grpc-telemetry: { condition: service_healthy }
+      orchestrator: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      <<: *java-health
+
+  # To enable when Ghofrane's client has a Dockerfile:
+  # client-web:
+  #   build: ./client-web
+  #   ports:
+  #     - "${CLIENT_PORT:-3000}:80"
+  #   depends_on:
+  #     gateway: { condition: service_healthy }
 
 volumes:
   pgdata:

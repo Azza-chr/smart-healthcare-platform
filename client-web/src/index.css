@@ -4,3 +4,8 @@ table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; }
 .card { max-width: 640px; margin: 1rem 0; padding: 1rem; border: 1px solid #ccc; border-radius: 8px; display: flex; flex-direction: column; gap: .5rem; }
 .ok { color: #0a7a2f; } .warn { color: #b45309; } .error { color: #b91c1c; }
+.badge { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: #e5e7eb; }
+.badge.crit { background: #b91c1c; color: #fff; }
+.banner-crit { background: #fee2e2; border: 1px solid #b91c1c; padding: .6rem 1rem; border-radius: 8px; margin-bottom: 1rem; }
+.banner-crit button { margin-left: 1rem; }
+.row-new { background: #fef3c7; }

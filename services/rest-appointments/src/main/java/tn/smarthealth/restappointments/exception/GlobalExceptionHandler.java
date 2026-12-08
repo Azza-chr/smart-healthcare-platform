@@ -48,7 +48,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> malformed(Exception ex) {
         return build(HttpStatus.BAD_REQUEST, "Malformed request (invalid JSON or parameter format)");
     }
-
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ApiError> forbidden(ForbiddenException ex) {
+        return build(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
     private ResponseEntity<ApiError> build(HttpStatus status, String message) {
         return ResponseEntity.status(status)
                 .body(new ApiError(LocalDateTime.now(), status.value(), status.getReasonPhrase(), message));

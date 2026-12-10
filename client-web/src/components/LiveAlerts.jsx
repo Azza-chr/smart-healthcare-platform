@@ -3,7 +3,7 @@ import { api, fmtDate } from '../api/client';
 
 export default function LiveAlerts() {
     const [list, setList] = useState([]);
-    const [fresh, setFresh] = useState([]);
+    const [freshIds, setFreshIds] = useState(new Set());
     const [error, setError] = useState('');
     const seen = useRef(null);
 
@@ -13,8 +13,8 @@ export default function LiveAlerts() {
                 .then((rows) => {
                     const sorted = [...rows].sort((a, b) => (b.demarreLe || '').localeCompare(a.demarreLe || ''));
                     if (seen.current) {
-                        const added = sorted.filter((w) => !seen.current.has(w.id));
-                        if (added.length) setFresh((prev) => [...added, ...prev]);
+                        const added = sorted.filter((w) => !seen.current.has(w.id)).map((w) => w.id);
+                        if (added.length) setFreshIds((prev) => new Set([...prev, ...added]));
                     }
                     seen.current = new Set(sorted.map((w) => w.id));
                     setList(sorted);
@@ -26,14 +26,19 @@ export default function LiveAlerts() {
         return () => clearInterval(id);
     }, []);
 
+    // Calculé à partir de la liste actuelle : le statut est toujours à jour
+    const fresh = list.filter((w) => freshIds.has(w.id));
+
     return (
         <div>
             {error && <p className="error">{error}</p>}
             {fresh.length > 0 && (
                 <div className="banner-crit">
-                    <span className="badge crit">{fresh.length}</span> nouvelle(s) alerte(s) en cours de traitement :{' '}
-                    {fresh.map((w) => `${w.alerteId} (${w.patientId}, ${w.typeAlerte}, ${w.statut})`).join(' — ')}
-                    <button onClick={() => setFresh([])}>Marquer comme vu</button>
+                    <span className="badge crit">{fresh.length}</span> nouvelle(s) alerte(s) :{' '}
+                    {fresh
+                        .map((w) => `${w.alerteId} (${w.patientId}, ${w.typeAlerte}, ${w.statut}${w.modeDegrade ? ', mode dégradé' : ''})`)
+                        .join(' — ')}
+                    <button onClick={() => setFreshIds(new Set())}>Marquer comme vu</button>
                 </div>
             )}
             <h3>Alertes en direct (orchestrateur)</h3>
@@ -44,7 +49,7 @@ export default function LiveAlerts() {
                 <tbody>
                 {list.length === 0 && <tr><td colSpan="5">Aucune alerte pour le moment.</td></tr>}
                 {list.slice(0, 5).map((w) => (
-                    <tr key={w.id} className={fresh.some((f) => f.id === w.id) ? 'row-new' : ''}>
+                    <tr key={w.id} className={freshIds.has(w.id) ? 'row-new' : ''}>
                         <td>{w.alerteId}</td>
                         <td>{w.patientId}</td>
                         <td>{w.typeAlerte}</td>

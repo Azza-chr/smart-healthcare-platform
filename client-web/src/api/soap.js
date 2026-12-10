@@ -1,14 +1,17 @@
 import { getSession } from './client';
 
+const NS = 'http://smarthealth.tn/insurance';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export async function verifierDroits(patientId, typePrestation) {
+// fields : liste [nom, valeur] dans l'ordre du XSD ; les valeurs vides (champs optionnels) sont omises
+async function call(op, fields) {
+    const body = fields
+        .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
+        .map(([k, v]) => `<ins:${k}>${esc(String(v).trim())}</ins:${k}>`)
+        .join('');
     const xml =
-        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ins="http://smarthealth.tn/insurance">' +
-        '<soapenv:Body><ins:verifierDroitsCNAMRequest>' +
-        `<ins:patientId>${esc(patientId)}</ins:patientId>` +
-        `<ins:typePrestation>${esc(typePrestation)}</ins:typePrestation>` +
-        '</ins:verifierDroitsCNAMRequest></soapenv:Body></soapenv:Envelope>';
+        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ins="' + NS + '">' +
+        `<soapenv:Body><ins:${op}Request>${body}</ins:${op}Request></soapenv:Body></soapenv:Envelope>`;
 
     const res = await fetch('/api/soap/ws', {
         method: 'POST',
@@ -26,5 +29,32 @@ export async function verifierDroits(patientId, typePrestation) {
     if (fault) throw new Error(fault.getElementsByTagName('faultstring')[0]?.textContent || 'Erreur SOAP');
     const response = doc.getElementsByTagNameNS('*', 'Body')[0]?.firstElementChild;
     if (!res.ok || !response) throw new Error(`Erreur SOAP (HTTP ${res.status})`);
-    return Array.from(response.children, (el) => ({ champ: el.localName, valeur: el.textContent }));
+    return response;
+}
+
+const toObject = (el) => Object.fromEntries(Array.from(el.children, (c) => [c.localName, c.textContent]));
+const childrenNamed = (el, name) => Array.from(el.children).filter((c) => c.localName === name);
+
+export async function verifierDroits(patientId, typePrestation) {
+    const r = await call('verifierDroitsCNAM', [['patientId', patientId], ['typePrestation', typePrestation]]);
+    return toObject(r);
+}
+
+export async function emettreFeuille({ patientId, acteCode, medecin, dateSoin }) {
+    const r = await call('emettreFeuilleDeSoins', [
+        ['patientId', patientId], ['acteCode', acteCode], ['medecin', medecin], ['dateSoin', dateSoin],
+    ]);
+    const feuille = childrenNamed(r, 'feuille')[0];
+    if (!feuille) throw new Error('Réponse sans feuille de soins');
+    return toObject(feuille);
+}
+
+export async function consulterHistorique(patientId, dateDebut, dateFin) {
+    const r = await call('consulterHistorique', [['patientId', patientId], ['dateDebut', dateDebut], ['dateFin', dateFin]]);
+    return childrenNamed(r, 'feuille').map(toObject);
+}
+
+export async function comparerGaranties(patientIdA, patientIdB) {
+    const r = await call('comparerGaranties', [['patientIdA', patientIdA], ['patientIdB', patientIdB]]);
+    return childrenNamed(r, 'comparaison').map(toObject);
 }

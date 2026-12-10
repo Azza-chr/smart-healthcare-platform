@@ -52,7 +52,10 @@ public class RendezVousService {
     public RendezVousDto get(Integer id) {
         return Mappers.toDto(trouver(id));
     }
-
+    @Transactional(readOnly = true)
+    public String patientDe(Integer id) {
+        return trouver(id).getPatient().getId();
+    }
     @Transactional
     public RendezVousDto modifier(Integer id, RendezVousUpdateRequest request) {
         RendezVous rendezVous = trouver(id);

@@ -5,6 +5,8 @@ type Query {
     patients(service: String, pathologie: String, risque: NiveauRisque): [Patient!]!
     "Care history of the last N days, with an aggregate by type of care."
     historiqueSoins(patientId: ID!, jours: Int = 30): HistoriqueSoins!
+    "Intervention sheets, newest first. Without patientId, all patients."
+    fichesIntervention(patientId: ID, limite: Int = 10): [FicheIntervention!]!
 }
 
 type Mutation {

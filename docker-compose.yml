@@ -161,13 +161,13 @@ services:
       test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
       <<: *java-health
 
-  # To enable when Ghofrane's client has a Dockerfile:
-  # client-web:
-  #   build: ./client-web
-  #   ports:
-  #     - "${CLIENT_PORT:-3000}:80"
-  #   depends_on:
-  #     gateway: { condition: service_healthy }
+  client-web:
+    build: ./client-web
+    restart: unless-stopped
+    ports:
+      - "${CLIENT_PORT:-3000}:80"
+    depends_on:
+      gateway: { condition: service_healthy }
 
 volumes:
   pgdata:

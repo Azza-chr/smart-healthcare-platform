@@ -50,6 +50,11 @@ public class DashboardController {
         return patientService.historique(patientId, jours);
     }
 
+    @QueryMapping
+    public List<FicheView> fichesIntervention(@Argument String patientId, @Argument int limite) {
+        return ficheService.lister(patientId, limite);
+    }
+
     // ---------- Mutation ----------
 
     @MutationMapping

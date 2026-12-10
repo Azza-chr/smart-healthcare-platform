@@ -1,5 +1,7 @@
 package tn.smarthealth.graphqldashboard.service;
 
+import java.util.List;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.smarthealth.graphqldashboard.dto.FicheInterventionInput;
@@ -12,6 +14,8 @@ import tn.smarthealth.graphqldashboard.repository.FicheInterventionRepository;
 
 @Service
 public class FicheService {
+
+    private static final int MAX_LIMIT = 50;
 
     private final FicheInterventionRepository ficheRepository;
     private final DossierRepository dossierRepository;
@@ -42,5 +46,14 @@ public class FicheService {
         fiche.setResume(input.resume());
         ficheRepository.save(fiche);
         return Mappers.toView(fiche);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FicheView> lister(String patientId, int limite) {
+        PageRequest page = PageRequest.of(0, Math.max(1, Math.min(limite, MAX_LIMIT)));
+        List<FicheIntervention> fiches = (patientId == null || patientId.isBlank())
+                ? ficheRepository.findAllByOrderByCreeLeDesc(page)
+                : ficheRepository.findByPatientIdOrderByCreeLeDesc(patientId, page);
+        return fiches.stream().map(Mappers::toView).toList();
     }
 }

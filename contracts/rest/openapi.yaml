@@ -10,6 +10,8 @@ tags:
   - name: Slots
   - name: Appointments
   - name: Patients
+security:
+  - bearerAuth: []
 paths:
   /creneaux:
     get:
@@ -87,17 +89,21 @@ paths:
     get:
       tags: [Appointments]
       summary: Get an appointment
+      description: A patient can only read their own appointments. Doctors can read all of them.
       responses:
         "200":
           description: The appointment
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RendezVous" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [Appointments]
       summary: Move an appointment to another slot
-      description: Frees the old slot and occupies the new one in one transaction.
+      description: >
+        Frees the old slot and occupies the new one in one transaction.
+        A patient can only move their own appointments.
       requestBody:
         required: true
         content:
@@ -110,14 +116,18 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RendezVous" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
     delete:
       tags: [Appointments]
       summary: Cancel an appointment
-      description: Marks it ANNULE and frees the slot.
+      description: >
+        Marks it ANNULE and frees the slot.
+        A patient can only cancel their own appointments.
       responses:
         "204": { description: Cancelled }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
   /patients/{id}:
@@ -174,9 +184,19 @@ paths:
                 items: { $ref: "#/components/schemas/Ordonnance" }
         "404": { $ref: "#/components/responses/NotFound" }
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   responses:
     BadRequest:
       description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    Forbidden:
+      description: Access denied (the appointment belongs to another patient)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ApiError" }
